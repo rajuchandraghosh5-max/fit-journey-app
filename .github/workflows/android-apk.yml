@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: write
+
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
@@ -81,6 +84,24 @@ jobs:
           FITJOURNEY_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           FITJOURNEY_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
+
+      - name: Publish direct APK download to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-apks
+          cp android/app/build/outputs/apk/debug/*.apk release-apks/FitJourney-debug.apk
+          if [ -d android/app/build/outputs/apk/release ] && ls android/app/build/outputs/apk/release/*.apk >/dev/null 2>&1; then
+            cp android/app/build/outputs/apk/release/*.apk release-apks/FitJourney-release.apk
+          fi
+
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk release-apks/*.apk --clobber
+          else
+            gh release create latest-apk release-apks/*.apk \
+              --title "Fit Journey Android APK (Latest)" \
+              --notes "Direct Android APK downloads for Fit Journey — tap FitJourney-debug.apk (or FitJourney-release.apk when signed) to download directly without unzipping."
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v7
