@@ -4,6 +4,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   setPersistence,
+  signInWithCredential,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -84,6 +85,14 @@ export function handleFirestoreError(
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithGoogleTokens(
+  idToken?: string | null,
+  accessToken?: string | null
+) {
+  const credential = GoogleAuthProvider.credential(idToken || null, accessToken || null);
+  return signInWithCredential(auth, credential);
 }
 
 export async function signOutUser() {

@@ -14,15 +14,22 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { App as CapApp } from '@capacitor/app';
 import {
   auth,
   db,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleTokens,
   signOutUser,
   TRAINER_ADMIN_EMAIL,
 } from '../firebase';
+import {
+  consumeNativeAuthCallbackUrl,
+  isNativePlatform,
+  startNativeGoogleAuth,
+} from '../utils/nativeBridge';
 import {
   ActiveWorkoutSession,
   CoachingInquiry,
@@ -380,9 +387,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [loadLiveFirestoreData, showToast]);
 
+  // Handle native Android deep-link callback from Chrome Custom Tabs Google Sign-In
+  useEffect(() => {
+    if (!isNativePlatform()) return;
+
+    let cancelled = false;
+    const processCallbackUrl = async (url: string) => {
+      const result = await consumeNativeAuthCallbackUrl(url);
+      if (!result.handled || cancelled) return;
+
+      if (result.error) {
+        setAuthError(result.error);
+        setAuthModalOpen(true);
+        return;
+      }
+
+      try {
+        setAuthError(null);
+        await signInWithGoogleTokens(result.idToken, result.accessToken);
+        if (!cancelled) {
+          setAuthModalOpen(false);
+          showToast('Signed in securely with Google.');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const rawMsg = err instanceof Error ? err.message : 'Unable to finish Google sign-in.';
+          setAuthError(`Sign-in error: ${rawMsg}`);
+          setAuthModalOpen(true);
+        }
+      }
+    };
+
+    let removeListener: (() => void) | null = null;
+    void (async () => {
+      try {
+        const launch = await CapApp.getLaunchUrl();
+        if (launch?.url) {
+          await processCallbackUrl(launch.url);
+        }
+        const handle = await CapApp.addListener('appUrlOpen', ({ url }) => {
+          void processCallbackUrl(url);
+        });
+        removeListener = () => {
+          void handle.remove();
+        };
+      } catch {
+        // Ignore outside Capacitor native shell
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (removeListener) removeListener();
+    };
+  }, [showToast]);
+
   const loginWithGoogle = useCallback(async () => {
     setAuthError(null);
     try {
+      if (isNativePlatform()) {
+        await startNativeGoogleAuth();
+        return;
+      }
       await signInWithGoogle();
       setAuthModalOpen(false);
       showToast('Signed in securely with Google.');

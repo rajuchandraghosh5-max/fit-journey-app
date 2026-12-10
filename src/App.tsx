@@ -5,6 +5,17 @@ import { LandingPage } from './components/LandingPage';
 import { AppShell } from './components/AppShell';
 import { AuthModal } from './components/AuthModal';
 import { NativeAndroidBridge } from './components/NativeAndroidBridge';
+import { NativeAuthBridgePage } from './components/NativeAuthBridgePage';
+import { isNativePlatform } from './utils/nativeBridge';
+
+function isNativeAuthBridgeRequest(): boolean {
+  if (isNativePlatform() || typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('native_auth') === '1';
+  } catch {
+    return false;
+  }
+}
 
 function RootRouter() {
   const { authReady, profile, activeRole } = useApp();
@@ -32,6 +43,14 @@ function RootRouter() {
 }
 
 export default function App() {
+  if (isNativeAuthBridgeRequest()) {
+    return (
+      <ErrorBoundary>
+        <NativeAuthBridgePage />
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <AppProvider>

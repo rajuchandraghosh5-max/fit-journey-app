@@ -4,13 +4,7 @@
 	"webDir": "dist",
 	"server": {
 		"androidScheme": "https",
-		"allowNavigation": [
-			"fit-journey.ai.studio",
-			"*.firebaseapp.com",
-			"*.googleapis.com",
-			"accounts.google.com",
-			"*.google.com"
-		]
+		"allowNavigation": []
 	},
 	"android": {
 		"backgroundColor": "#0B0B0D",

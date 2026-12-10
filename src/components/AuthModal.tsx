@@ -1,9 +1,10 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isNativePlatform } from '../utils/nativeBridge';
 
 export function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, loginWithGoogle } = useApp();
+  const { authModalOpen, setAuthModalOpen, loginWithGoogle, authError } = useApp();
 
   if (!authModalOpen) return null;
 
@@ -33,6 +34,12 @@ export function AuthModal() {
         </div>
 
         <div className="p-6 space-y-4">
+          {authError && (
+            <div className="rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-200 leading-relaxed">
+              {authError}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => void loginWithGoogle()}
@@ -47,7 +54,9 @@ export function AuthModal() {
             Continue with Google
           </button>
           <p className="text-xs text-zinc-400 leading-relaxed text-center">
-            Your account automatically opens your assigned dashboard after sign-in.
+            {isNativePlatform()
+              ? 'Google sign-in opens safely in your device browser and returns you straight to Fit Journey.'
+              : 'Your account automatically opens your assigned dashboard after sign-in.'}
           </p>
         </div>
       </div>
