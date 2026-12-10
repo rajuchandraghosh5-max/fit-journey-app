@@ -1,0 +1,549 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // GLOBAL PRIMITIVES
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'google.com'
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isTrainer() {
+      return isSignedIn() && request.auth.token.email_verified == true && (
+        request.auth.token.email == 'rajuchandraghosh5@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || val[0] is string);
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS (synced with firebase-blueprint.json)
+    // =========================================================================
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && isBoundedString(data.email, 3, 150)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'role', 'goal', 'level',
+          'trainingDaysPerWeek', 'equipmentSetup', 'favoriteExerciseIds',
+          'subscriptionStatus', 'subscriptionPlan', 'whatsappNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'goal', 'level',
+          'trainingDaysPerWeek', 'equipmentSetup', 'favoriteExerciseIds',
+          'subscriptionStatus', 'subscriptionPlan', 'whatsappNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isBoundedString(data.displayName, 1, 100)
+        && isBoundedString(data.email, 3, 150)
+        && data.role in ['trainer', 'coaching_client', 'general_user']
+        && data.goal in ['fat_loss', 'muscle_gain', 'strength', 'general_fitness', 'endurance']
+        && data.level in ['beginner', 'intermediate', 'advanced']
+        && data.trainingDaysPerWeek is number && data.trainingDaysPerWeek >= 1 && data.trainingDaysPerWeek <= 7
+        && data.equipmentSetup in ['full_gym', 'home_dumbbells', 'bodyweight', 'hybrid']
+        && isStringList(data.favoriteExerciseIds, 50)
+        && data.subscriptionStatus in ['free', 'active', 'paused', 'expired']
+        && isBoundedString(data.subscriptionPlan, 0, 80)
+        && isBoundedString(data.whatsappNumber, 0, 30)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExercise(data) {
+      return data.keys().hasAll([
+          'name', 'muscleGroup', 'equipment', 'difficulty', 'instructions',
+          'suggestedSetsReps', 'defaultRestSeconds', 'tempo', 'videoUrl',
+          'alternatives', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'muscleGroup', 'equipment', 'difficulty', 'instructions',
+          'suggestedSetsReps', 'defaultRestSeconds', 'tempo', 'videoUrl',
+          'alternatives', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.name, 2, 100)
+        && data.muscleGroup in ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Full Body', 'Cardio']
+        && isBoundedString(data.equipment, 2, 60)
+        && data.difficulty in ['Beginner', 'Intermediate', 'Advanced']
+        && isBoundedString(data.instructions, 5, 1500)
+        && isBoundedString(data.suggestedSetsReps, 2, 60)
+        && data.defaultRestSeconds is number && data.defaultRestSeconds >= 15 && data.defaultRestSeconds <= 300
+        && isBoundedString(data.tempo, 0, 30)
+        && isBoundedString(data.videoUrl, 0, 300)
+        && isStringList(data.alternatives, 6)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidManagedClient(data) {
+      return data.keys().hasAll([
+          'trainerId', 'linkedUserId', 'fullName', 'email', 'whatsapp',
+          'goal', 'level', 'subscriptionStatus', 'subscriptionPlan',
+          'renewalDate', 'currentWeightKg', 'targetWeightKg',
+          'adherencePct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'trainerId', 'linkedUserId', 'fullName', 'email', 'whatsapp',
+          'goal', 'level', 'subscriptionStatus', 'subscriptionPlan',
+          'renewalDate', 'currentWeightKg', 'targetWeightKg',
+          'adherencePct', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.trainerId)
+        && isBoundedString(data.linkedUserId, 0, 128)
+        && isBoundedString(data.fullName, 2, 100)
+        && isBoundedString(data.email, 3, 150)
+        && isBoundedString(data.whatsapp, 0, 30)
+        && isBoundedString(data.goal, 2, 80)
+        && data.level in ['beginner', 'intermediate', 'advanced']
+        && data.subscriptionStatus in ['active', 'paused', 'expired', 'trial']
+        && isBoundedString(data.subscriptionPlan, 0, 80)
+        && isBoundedString(data.renewalDate, 0, 20)
+        && data.currentWeightKg is number && data.currentWeightKg >= 25 && data.currentWeightKg <= 300
+        && data.targetWeightKg is number && data.targetWeightKg >= 25 && data.targetWeightKg <= 300
+        && data.adherencePct is number && data.adherencePct >= 0 && data.adherencePct <= 100
+        && isBoundedString(data.notes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachingProgram(data) {
+      return data.keys().hasAll([
+          'clientId', 'clientName', 'trainerId', 'title', 'cadence',
+          'phase', 'notes', 'status', 'days', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientId', 'clientName', 'trainerId', 'title', 'cadence',
+          'phase', 'notes', 'status', 'days', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.clientId)
+        && isBoundedString(data.clientName, 2, 100)
+        && isValidId(data.trainerId)
+        && isBoundedString(data.title, 2, 120)
+        && data.cadence in ['weekly', 'monthly']
+        && isBoundedString(data.phase, 0, 80)
+        && isBoundedString(data.notes, 0, 1000)
+        && data.status in ['active', 'completed', 'archived']
+        && data.days is list && data.days.size() <= 7 && (data.days.size() == 0 || data.days[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDietPlan(data) {
+      return data.keys().hasAll([
+          'clientId', 'trainerId', 'title', 'dailyCalories', 'proteinGrams',
+          'carbsGrams', 'fatsGrams', 'hydrationLiters', 'meals', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clientId', 'trainerId', 'title', 'dailyCalories', 'proteinGrams',
+          'carbsGrams', 'fatsGrams', 'hydrationLiters', 'meals', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.clientId)
+        && isValidId(data.trainerId)
+        && isBoundedString(data.title, 2, 120)
+        && data.dailyCalories is number && data.dailyCalories >= 800 && data.dailyCalories <= 8000
+        && data.proteinGrams is number && data.proteinGrams >= 20 && data.proteinGrams <= 500
+        && data.carbsGrams is number && data.carbsGrams >= 0 && data.carbsGrams <= 1000
+        && data.fatsGrams is number && data.fatsGrams >= 10 && data.fatsGrams <= 300
+        && data.hydrationLiters is number && data.hydrationLiters >= 1 && data.hydrationLiters <= 12
+        && data.meals is list && data.meals.size() <= 10 && (data.meals.size() == 0 || data.meals[0] is map)
+        && isBoundedString(data.notes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSelfWorkout(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'dayOfWeek', 'focus', 'exercises', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'dayOfWeek', 'focus', 'exercises', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isBoundedString(data.title, 2, 120)
+        && data.dayOfWeek in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        && isBoundedString(data.focus, 0, 80)
+        && data.exercises is list && data.exercises.size() <= 20 && (data.exercises.size() == 0 || data.exercises[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkoutLog(data) {
+      return data.keys().hasAll([
+          'userId', 'workoutTitle', 'source', 'date', 'durationMinutes',
+          'completedSets', 'totalVolumeKg', 'status', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'workoutTitle', 'source', 'date', 'durationMinutes',
+          'completedSets', 'totalVolumeKg', 'status', 'notes', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && isBoundedString(data.workoutTitle, 2, 120)
+        && data.source in ['coaching', 'self']
+        && isBoundedString(data.date, 8, 20)
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 300
+        && data.completedSets is number && data.completedSets >= 0 && data.completedSets <= 200
+        && data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 100000
+        && data.status == 'completed'
+        && isBoundedString(data.notes, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProgressLog(data) {
+      return data.keys().hasAll([
+          'userId', 'date', 'weightKg', 'bodyFatPct', 'chestCm',
+          'waistCm', 'armsCm', 'thighsCm', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'date', 'weightKg', 'bodyFatPct', 'chestCm',
+          'waistCm', 'armsCm', 'thighsCm', 'notes', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && isBoundedString(data.date, 8, 20)
+        && data.weightKg is number && data.weightKg >= 25 && data.weightKg <= 300
+        && data.bodyFatPct is number && data.bodyFatPct >= 0 && data.bodyFatPct <= 65
+        && data.chestCm is number && data.chestCm >= 0 && data.chestCm <= 200
+        && data.waistCm is number && data.waistCm >= 0 && data.waistCm <= 200
+        && data.armsCm is number && data.armsCm >= 0 && data.armsCm <= 80
+        && data.thighsCm is number && data.thighsCm >= 0 && data.thighsCm <= 120
+        && isBoundedString(data.notes, 0, 400)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPersonalGoal(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'targetValue', 'currentValue', 'targetDate',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'targetValue', 'currentValue', 'targetDate',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isBoundedString(data.title, 2, 120)
+        && isBoundedString(data.targetValue, 1, 60)
+        && isBoundedString(data.currentValue, 1, 60)
+        && isBoundedString(data.targetDate, 0, 20)
+        && data.status in ['active', 'achieved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachingInquiry(data) {
+      return data.keys().hasAll([
+          'userId', 'fullName', 'email', 'whatsapp', 'selectedPackage',
+          'primaryGoal', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'fullName', 'email', 'whatsapp', 'selectedPackage',
+          'primaryGoal', 'message', 'preferredDays', 'preferredTimeSlots',
+          'preferredStartDate', 'availabilityNotes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isBoundedString(data.fullName, 2, 100)
+        && isBoundedString(data.email, 3, 150)
+        && isBoundedString(data.whatsapp, 0, 30)
+        && data.selectedPackage in ['personal_training', 'foundation_1on1', 'transformation_pro', 'elite_hybrid']
+        && isBoundedString(data.primaryGoal, 2, 100)
+        && isBoundedString(data.message, 0, 1000)
+        && (!('preferredDays' in data) || isStringList(data.preferredDays, 7))
+        && (!('preferredTimeSlots' in data) || isStringList(data.preferredTimeSlots, 5))
+        && (!('preferredStartDate' in data) || isBoundedString(data.preferredStartDate, 0, 20))
+        && (!('availabilityNotes' in data) || isBoundedString(data.availabilityNotes, 0, 500))
+        && data.status in ['pending', 'contacted', 'converted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION MATCH BLOCKS
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isTrainer());
+      allow list: if isTrainer();
+      allow create: if isVerifiedUser() && isValidId(adminId) && isValidAdminRecord(incoming())
+        && incoming().createdAt == request.time
+        && isTrainer();
+      allow update: if isVerifiedUser() && isValidId(adminId) && isValidAdminRecord(incoming())
+        && incoming().createdAt == existing().createdAt
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(adminId) && isTrainer();
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isTrainer());
+      allow list: if isTrainer();
+      allow create: if isVerifiedUser() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isTrainer() ||
+          (isOwner(userId) && incoming().role == 'general_user' && incoming().subscriptionStatus == 'free')
+        );
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isTrainer() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().subscriptionStatus == existing().subscriptionStatus
+            && incoming().subscriptionPlan == existing().subscriptionPlan
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'goal', 'level', 'trainingDaysPerWeek',
+              'equipmentSetup', 'favoriteExerciseIds', 'whatsappNumber', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && isTrainer();
+    }
+
+    match /exercises/{exerciseId} {
+      allow get: if isSignedIn() && isValidId(exerciseId);
+      allow list: if isSignedIn() && request.query.limit <= 100;
+      allow create: if isVerifiedUser() && isValidId(exerciseId) && isValidExercise(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow update: if isVerifiedUser() && isValidId(exerciseId) && isValidExercise(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(exerciseId) && isTrainer();
+    }
+
+    match /clients/{clientId} {
+      allow get: if isSignedIn() && isValidId(clientId) && (
+        existing().linkedUserId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.linkedUserId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(clientId) && isValidManagedClient(incoming())
+        && incoming().trainerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow update: if isVerifiedUser() && isValidId(clientId) && isValidManagedClient(incoming())
+        && incoming().trainerId == existing().trainerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(clientId) && isTrainer();
+    }
+
+    match /coachingPrograms/{programId} {
+      allow get: if isSignedIn() && isValidId(programId) && (
+        existing().clientId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(programId) && isValidCoachingProgram(incoming())
+        && incoming().trainerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow update: if isVerifiedUser() && isValidId(programId) && isValidCoachingProgram(incoming())
+        && incoming().trainerId == existing().trainerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(programId) && isTrainer();
+    }
+
+    match /dietPlans/{dietPlanId} {
+      allow get: if isSignedIn() && isValidId(dietPlanId) && (
+        existing().clientId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.clientId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(dietPlanId) && isValidDietPlan(incoming())
+        && incoming().trainerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow update: if isVerifiedUser() && isValidId(dietPlanId) && isValidDietPlan(incoming())
+        && incoming().trainerId == existing().trainerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(dietPlanId) && isTrainer();
+    }
+
+    match /selfWorkouts/{workoutId} {
+      allow get: if isSignedIn() && isValidId(workoutId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(workoutId) && isValidSelfWorkout(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(workoutId) && isValidSelfWorkout(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isTrainer() ||
+          (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'dayOfWeek', 'focus', 'exercises', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(workoutId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+    }
+
+    match /workoutLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidWorkoutLog(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(logId) && isValidWorkoutLog(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(logId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+    }
+
+    match /progressLogs/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(entryId) && isValidProgressLog(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(entryId) && isValidProgressLog(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isTrainer() ||
+          (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'weightKg', 'bodyFatPct', 'chestCm', 'waistCm', 'armsCm', 'thighsCm', 'notes'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(entryId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+    }
+
+    match /personalGoals/{goalId} {
+      allow get: if isSignedIn() && isValidId(goalId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(goalId) && isValidPersonalGoal(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(goalId) && isValidPersonalGoal(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isTrainer() ||
+          (
+            existing().userId == request.auth.uid
+            && existing().status != 'achieved'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'targetValue', 'currentValue', 'targetDate', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(goalId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+    }
+
+    match /coachingInquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && (
+        existing().userId == request.auth.uid || isTrainer()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isTrainer()
+      );
+      allow create: if isVerifiedUser() && isValidId(inquiryId) && isValidCoachingInquiry(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(inquiryId) && isValidCoachingInquiry(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isTrainer();
+      allow delete: if isVerifiedUser() && isValidId(inquiryId) && isTrainer();
+    }
+  }
+}

@@ -1,0 +1,326 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Bootstrapped trainer admin authorization record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered user profile containing fitness goals, role, equipment setup, and subscription state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "role": { "type": "string", "enum": ["trainer", "coaching_client", "general_user"] },
+        "goal": { "type": "string", "enum": ["fat_loss", "muscle_gain", "strength", "general_fitness", "endurance"] },
+        "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "trainingDaysPerWeek": { "type": "number" },
+        "equipmentSetup": { "type": "string", "enum": ["full_gym", "home_dumbbells", "bodyweight", "hybrid"] },
+        "favoriteExerciseIds": { "type": "array" },
+        "subscriptionStatus": { "type": "string", "enum": ["free", "active", "paused", "expired"] },
+        "subscriptionPlan": { "type": "string", "maxLength": 80 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "role",
+        "goal",
+        "level",
+        "trainingDaysPerWeek",
+        "equipmentSetup",
+        "favoriteExerciseIds",
+        "subscriptionStatus",
+        "subscriptionPlan",
+        "whatsappNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Exercise": {
+      "title": "Exercise",
+      "description": "Reusable exercise database item with video URL, muscle group, instructions, and alternatives.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "muscleGroup": { "type": "string", "enum": ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Full Body", "Cardio"] },
+        "equipment": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "instructions": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "suggestedSetsReps": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "defaultRestSeconds": { "type": "number" },
+        "tempo": { "type": "string", "maxLength": 30 },
+        "videoUrl": { "type": "string", "maxLength": 300 },
+        "alternatives": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "muscleGroup",
+        "equipment",
+        "difficulty",
+        "instructions",
+        "suggestedSetsReps",
+        "defaultRestSeconds",
+        "tempo",
+        "videoUrl",
+        "alternatives",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ManagedClient": {
+      "title": "ManagedClient",
+      "description": "Trainer-managed coaching client record tracking subscription, goals, and coaching status.",
+      "type": "object",
+      "properties": {
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "linkedUserId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "goal": { "type": "string", "maxLength": 80 },
+        "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "paused", "expired", "trial"] },
+        "subscriptionPlan": { "type": "string", "maxLength": 80 },
+        "renewalDate": { "type": "string", "maxLength": 20 },
+        "currentWeightKg": { "type": "number" },
+        "targetWeightKg": { "type": "number" },
+        "adherencePct": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "trainerId",
+        "linkedUserId",
+        "fullName",
+        "email",
+        "whatsapp",
+        "goal",
+        "level",
+        "subscriptionStatus",
+        "subscriptionPlan",
+        "renewalDate",
+        "currentWeightKg",
+        "targetWeightKg",
+        "adherencePct",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachingProgram": {
+      "title": "CoachingProgram",
+      "description": "Trainer-assigned weekly or monthly training plan for a personal coaching client.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "cadence": { "type": "string", "enum": ["weekly", "monthly"] },
+        "phase": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "days": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clientId",
+        "clientName",
+        "trainerId",
+        "title",
+        "cadence",
+        "phase",
+        "notes",
+        "status",
+        "days",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DietPlan": {
+      "title": "DietPlan",
+      "description": "Trainer-assigned macro targets and meal schedule for a personal coaching client.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "maxLength": 128 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dailyCalories": { "type": "number" },
+        "proteinGrams": { "type": "number" },
+        "carbsGrams": { "type": "number" },
+        "fatsGrams": { "type": "number" },
+        "hydrationLiters": { "type": "number" },
+        "meals": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clientId",
+        "trainerId",
+        "title",
+        "dailyCalories",
+        "proteinGrams",
+        "carbsGrams",
+        "fatsGrams",
+        "hydrationLiters",
+        "meals",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SelfWorkout": {
+      "title": "SelfWorkout",
+      "description": "Self-service user custom workout routine for a specific day of the week.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dayOfWeek": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] },
+        "focus": { "type": "string", "maxLength": 80 },
+        "exercises": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dayOfWeek", "focus", "exercises", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Completed workout history entry recording duration, sets, and volume.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "workoutTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "source": { "type": "string", "enum": ["coaching", "self"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "durationMinutes": { "type": "number" },
+        "completedSets": { "type": "number" },
+        "totalVolumeKg": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "workoutTitle", "source", "date", "durationMinutes", "completedSets", "totalVolumeKg", "status", "notes", "createdAt"]
+    },
+    "ProgressLog": {
+      "title": "ProgressLog",
+      "description": "Body weight and body measurement tracking record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 20 },
+        "weightKg": { "type": "number" },
+        "bodyFatPct": { "type": "number" },
+        "chestCm": { "type": "number" },
+        "waistCm": { "type": "number" },
+        "armsCm": { "type": "number" },
+        "thighsCm": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "weightKg", "bodyFatPct", "chestCm", "waistCm", "armsCm", "thighsCm", "notes", "createdAt"]
+    },
+    "PersonalGoal": {
+      "title": "PersonalGoal",
+      "description": "Personal fitness milestone created by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetValue": { "type": "string", "maxLength": 60 },
+        "currentValue": { "type": "string", "maxLength": 60 },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "achieved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "targetValue", "currentValue", "targetDate", "status", "createdAt", "updatedAt"]
+    },
+    "CoachingInquiry": {
+      "title": "CoachingInquiry",
+      "description": "Upgrade to Personal Coaching inquiry submitted by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 150 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "selectedPackage": { "type": "string", "enum": ["personal_training", "foundation_1on1", "transformation_pro", "elite_hybrid"] },
+        "primaryGoal": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "preferredDays": { "type": "array" },
+        "preferredTimeSlots": { "type": "array" },
+        "preferredStartDate": { "type": "string", "maxLength": 20 },
+        "availabilityNotes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "contacted", "converted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "whatsapp", "selectedPackage", "primaryGoal", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized trainer administrator records."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles storing role, fitness preferences, favorites, and subscription status."
+    },
+    "/exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/Exercise" },
+      "description": "Reusable exercise library readable by authenticated users and managed by trainers."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ManagedClient" },
+      "description": "Coaching client profiles managed by the trainer."
+    },
+    "/coachingPrograms/{programId}": {
+      "schema": { "$ref": "#/entities/CoachingProgram" },
+      "description": "Trainer-assigned weekly and monthly training programs for personal coaching clients."
+    },
+    "/dietPlans/{dietPlanId}": {
+      "schema": { "$ref": "#/entities/DietPlan" },
+      "description": "Trainer-assigned diet plans for personal coaching clients."
+    },
+    "/selfWorkouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/SelfWorkout" },
+      "description": "Personal custom workout routines created by self-service users."
+    },
+    "/workoutLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Completed workout history entries scoped per user."
+    },
+    "/progressLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/ProgressLog" },
+      "description": "Body weight and body measurement tracking logs scoped per user."
+    },
+    "/personalGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/PersonalGoal" },
+      "description": "Personal fitness milestones scoped per user."
+    },
+    "/coachingInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/CoachingInquiry" },
+      "description": "Personal coaching upgrade applications submitted by general users."
+    }
+  }
+}

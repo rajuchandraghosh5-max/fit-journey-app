@@ -1,0 +1,6 @@
+{
+  "name": "FIT JOURNEY",
+  "description": "Complete multi-role personal training and self-service fitness ecosystem with Trainer Admin Dashboard, Personal Coaching Client portal, and Free Self-Service Training Mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
